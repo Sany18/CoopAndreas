@@ -54,30 +54,28 @@ CEntity* pEntity = nullptr;
 DWORD dwJmpAddress = 0x0;
 DWORD CRenderer__AddEntityToRenderList_Hook_Continue = 0x5534B5;
 DWORD CRenderer__AddEntityToRenderList_Hook_Return = 0x553533;
+// clang-cl rejects C statements inside a naked function: the condition lives in its own function.
+static bool CRenderer__AddEntityToRenderList_Skip()
+{
+    return (RwObject*)((DWORD)pEntity + 0x18) == nullptr;
+}
+
 static void __declspec(naked) CRenderer__AddEntityToRenderList_Hook()
 {
     __asm
     {
         mov pEntity, ecx
         pushad
-    }
-    if ((RwObject*)((DWORD)pEntity + 0x18) == nullptr)
-    {
-        __asm
-        {
-            popad
-            retn
-        }
-    }
-    else
-    {
-        __asm
-        {
-            popad
-            push esi
-            mov esi, [esp + 4 + 4]
-            jmp CRenderer__AddEntityToRenderList_Hook_Continue
-        }
+        call CRenderer__AddEntityToRenderList_Skip
+        test al, al
+        jz render
+        popad
+        retn
+    render:
+        popad
+        push esi
+        mov esi, [esp + 4 + 4]
+        jmp CRenderer__AddEntityToRenderList_Hook_Continue
     }
 }
 

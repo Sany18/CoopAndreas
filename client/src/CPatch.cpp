@@ -98,18 +98,22 @@ void PatchConsole()
 }
 #endif
 
+// clang-cl rejects C statements inside a naked function: the condition lives in its own function.
+static bool RsMouseSetPos_Allowed()
+{
+    return GetForegroundWindow() == RsGlobal.ps->window && !CImGui::ms_bActive;
+}
+
 void __declspec(naked) RsMouseSetPos_Reimpl(RwV2d* pos)
 {
-    if (GetForegroundWindow() == RsGlobal.ps->window && !CImGui::ms_bActive)
-    {
-        __asm
-        {
-            push 0x7453F0
-            ret
-        }
-    }
     __asm
     {
+        call RsMouseSetPos_Allowed
+        test al, al
+        jz skip
+        push 0x7453F0
+        ret
+    skip:
         ret
     }
 }

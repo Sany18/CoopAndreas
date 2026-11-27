@@ -177,7 +177,8 @@ static INT_PTR CALLBACK DialogProc(HWND hDlg, UINT message, WPARAM wParam, LPARA
         ShowCursor(TRUE);
         SetDlgItemText(hDlg, IDC_CRASHLOG, CCrashLog::ms_szCrashMessage);
         
-        CCrashReporter::PostCrashLog(std::string(CCrashLog::ms_szCrashMessage));
+        std::string crashMessage(CCrashLog::ms_szCrashMessage);
+        CCrashReporter::PostCrashLog(crashMessage);
 
         if (CCrashLog::ms_bSuccessSavedLog)
         {

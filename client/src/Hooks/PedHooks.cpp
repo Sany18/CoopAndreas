@@ -12,6 +12,22 @@ static void __cdecl CPopulation__Update_Hook(bool generate)
 CPed* pPed = nullptr;
 CNetworkPed* _pNetworkPed = nullptr;
 eMoveState nMoveState = (eMoveState)0;
+// clang-cl rejects C statements inside a naked function: the C part lives in its own function.
+static void CPed__SetMoveState_Apply()
+{
+    if (CNetwork::m_bAuthenticated && !pPed->IsPlayer())
+    {
+        _pNetworkPed = CNetworkPedManager::GetPed(pPed);
+        if (_pNetworkPed && !_pNetworkPed->m_bSyncing)
+        {
+            pPed->m_nMoveState = _pNetworkPed->m_nMoveState;
+            return;
+        }
+    }
+
+    pPed->m_nMoveState = nMoveState;
+}
+
 static void __declspec(naked) CPed__SetMoveState_Hook()
 {
     __asm
@@ -20,28 +36,7 @@ static void __declspec(naked) CPed__SetMoveState_Hook()
         mov eax, [esp+4]
         mov nMoveState, eax
         pushad
-    }
- 
-    if (CNetwork::m_bAuthenticated && !pPed->IsPlayer())
-    {
-        _pNetworkPed = CNetworkPedManager::GetPed(pPed);
-        if (_pNetworkPed && !_pNetworkPed->m_bSyncing)
-        {
-
-            pPed->m_nMoveState = _pNetworkPed->m_nMoveState;
-            __asm
-            {
-                popad
-                mov eax, 0x5DEC0A
-                jmp eax
-            }
-        }
-    }
-
-    pPed->m_nMoveState = nMoveState;
-
-    __asm
-    {
+        call CPed__SetMoveState_Apply
         popad
         mov eax, 0x5DEC0A
         jmp eax

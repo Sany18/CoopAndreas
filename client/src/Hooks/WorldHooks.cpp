@@ -242,39 +242,32 @@ void CTagManager__SetAlpha_Hook(CEntity* entity, uint8_t alpha)
 }
 
 // disable paynspray if you are a passenger
+// clang-cl rejects C statements inside a naked function: the C part lives in its own function.
+static bool CGarage__IsPlayerDriver()
+{
+    CPlayerPed* pPlayerPed = FindPlayerPed(0);
+    return pPlayerPed == pPlayerPed->m_pVehicle->m_pDriver;
+}
+
 static void __declspec(naked) CGarage__Update_Hook()
 {
-    static CPlayerPed* pPlayerPed;
-    static CVehicle* pVehicle;
-
     __asm
-        {
+    {
         push esi
-        }
+        call CGarage__IsPlayerDriver
+        pop esi
+        test al, al
+        jz passenger
 
-    pPlayerPed = FindPlayerPed(0);
-    pVehicle = pPlayerPed->m_pVehicle;
-    if (pPlayerPed == pVehicle->m_pDriver)
-    {
-        __asm
-        {
-            pop esi
+        mov al, [esi + 0x4E]  // 0x44B2DE
+        test al, al  // 0x44B2E1
 
-            mov al, [esi + 0x4E]  // 0x44B2DE
-            test al, al  // 0x44B2E1
+        push 0x44B2E3
+        retn
 
-            push 0x44B2E3
-            retn
-        }
-    }
-    else
-    {
-        __asm
-        {
-            pop esi
-            push 0x44B38D
-            retn
-        }
+    passenger:
+        push 0x44B38D
+        retn
     }
 }
 void WorldHooks::InjectHooks()

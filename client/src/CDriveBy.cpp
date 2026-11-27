@@ -249,12 +249,15 @@ void CTaskSimpleGangDriveBy__FinishAnimCB2(CAnimBlendAssociation* pAnim, void* p
     plugin::Call<0x621BE0>(pAnim, pData);
 }
 
+// clang-cl cannot relocate `push offset <function>` in inline asm; push the address from memory instead.
+static void* const pFinishAnimCB = (void*)&CTaskSimpleGangDriveBy__FinishAnimCB;
+
 static void __declspec(naked) SetDeleteCallback_hook1()
 {
     __asm
     {
         push esi
-        push offset CTaskSimpleGangDriveBy__FinishAnimCB
+        push dword ptr [pFinishAnimCB]
         push 0x62D389
         retn
     }
@@ -267,7 +270,7 @@ static void __declspec(naked) SetDeleteCallback_hook2()
         mov eax, [esi + 0x2C]
         push eax
 
-        push offset CTaskSimpleGangDriveBy__FinishAnimCB
+        push dword ptr [pFinishAnimCB]
         push 0x627BE8
         retn
     }

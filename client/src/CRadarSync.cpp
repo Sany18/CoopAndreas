@@ -642,17 +642,17 @@ void CRadarSync::InjectHooks()
         {0x444F4E, 0x445349, 0x44582F, 0x471D52, 0x47C640, 0x47CEE6, 0x4854EE, 0x497BFE}, CRadar__SetEntityBlip_Hook);
 
     patch::RedirectCall(
-        {0x444F5F, 0x44535A, 0x445840, 0x47C698}, &CRadar__ModifyBlip_Hook<unsigned int, &CRadar::ChangeBlipColour>);
+        {0x444F5F, 0x44535A, 0x445840, 0x47C698}, (void*)&CRadar__ModifyBlip_Hook<unsigned int, &CRadar::ChangeBlipColour>);
     patch::RedirectCall({0x444F58, 0x445353, 0x445839, 0x471D5C, 0x47C77A, 0x47CEF0, 0x47CFEA, 0x4854F8, 0x497C08},
-        &CRadar__ModifyBlip_Hook<int, &CRadar::ChangeBlipScale>);
+        (void*)&CRadar__ModifyBlip_Hook<int, &CRadar::ChangeBlipScale>);
     patch::RedirectCall(
-        {0x446EA8, 0x446EB5, 0x47D022}, &CRadar__ModifyBlip_Hook<eBlipDisplay, &CRadar::ChangeBlipDisplay>);
+        {0x446EA8, 0x446EB5, 0x47D022}, (void*)&CRadar__ModifyBlip_Hook<eBlipDisplay, &CRadar::ChangeBlipDisplay>);
     patch::RedirectCall(
-        {0x444403, 0x47F7FE, 0x48BCA8, 0x48DBE1}, &CRadar__ModifyBlip_Hook<int, &CRadar::SetBlipSprite>);
-    patch::RedirectCall(0x46C692, &CRadar__ModifyBlip_Hook<unsigned char, &CRadar::SetBlipAlwaysDisplayInZoom>);
-    patch::RedirectCall(0x476114, &CRadar__ModifyBlip_Hook<unsigned char, &CRadar::SetCoordBlipAppearance>);
-    patch::RedirectCall(0x47285D, &CRadar__ModifyBlip_Hook<unsigned char, &CRadar::SetBlipFriendly>);
-    patch::RedirectCall(0x475882, &CRadar__ModifyBlip_Hook<CEntryExit*, &CRadar::SetBlipEntryExit>);
+        {0x444403, 0x47F7FE, 0x48BCA8, 0x48DBE1}, (void*)&CRadar__ModifyBlip_Hook<int, &CRadar::SetBlipSprite>);
+    patch::RedirectCall(0x46C692, (void*)&CRadar__ModifyBlip_Hook<unsigned char, &CRadar::SetBlipAlwaysDisplayInZoom>);
+    patch::RedirectCall(0x476114, (void*)&CRadar__ModifyBlip_Hook<unsigned char, &CRadar::SetCoordBlipAppearance>);
+    patch::RedirectCall(0x47285D, (void*)&CRadar__ModifyBlip_Hook<unsigned char, &CRadar::SetBlipFriendly>);
+    patch::RedirectCall(0x475882, (void*)&CRadar__ModifyBlip_Hook<CEntryExit*, &CRadar::SetBlipEntryExit>);
 
     patch::RedirectCall({0x446EC0, 0x47C670}, CRadar__ClearBlip_Hook);
     patch::RedirectCall({0x445CFD, 0x445DE6, 0x4556E1, 0x456C19, 0x456E0F, 0x456E91, 0x59F735, 0x5E4564, 0x5E7C88,

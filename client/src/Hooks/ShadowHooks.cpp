@@ -22,31 +22,31 @@ void __fastcall CRealTimeShadowManager__ReturnRealTimeShadow_Reimpl(
     }
 }
 
-void __declspec(naked) CRealTimeShadowManager__GetRealTimeShadow_Hook()
+// clang-cl rejects C statements inside a naked function: the C part lives in its own function.
+static CRealTimeShadowManager* pShadowMgr;
+static CRealTimeShadow* pShadow;
+
+static void CRealTimeShadowManager__FindFreeShadow()
 {
-    static CRealTimeShadowManager* pShadowMgr;
-    static CRealTimeShadow* pShadow;
-    static int i;
-
-    __asm
-    {
-        mov pShadowMgr, ecx
-    }
-
     pShadow = nullptr;
 
-    for (i = 0; i < ARRAY_SIZE(pShadowMgr->m_ShadowData); i++)
+    for (int i = 0; i < ARRAY_SIZE(pShadowMgr->m_ShadowData); i++)
     {
         if (pShadowMgr->m_ShadowData[i] && pShadowMgr->m_ShadowData[i]->m_pOwner == nullptr)
         {
             pShadow = pShadowMgr->m_ShadowData[i];
         }
     }
+}
 
+void __declspec(naked) CRealTimeShadowManager__GetRealTimeShadow_Hook()
+{
     __asm
     {
+        mov pShadowMgr, ecx
+        call CRealTimeShadowManager__FindFreeShadow
         mov esi, pShadow
-        
+
         push 0x706A3B
         retn
     }
