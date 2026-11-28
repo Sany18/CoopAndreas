@@ -67,6 +67,10 @@ void CConfigLoader::Load()
     CNetwork::m_nPort =
         GetPrivateProfileInt(CONFIG_SECTION.c_str(), "port", Config::DEFAULT_PORT, ms_sDataPath.c_str());
 
+    char szAutoConnect[6] = {};
+    GetPrivateProfileString(CONFIG_SECTION.c_str(), "autoconnect", "false", szAutoConnect, sizeof(szAutoConnect), ms_sDataPath.c_str());
+    ms_bAutoConnect = _strnicmp(szAutoConnect, "true", 4) == 0;
+
     char szReports[6];
     DWORD result = GetPrivateProfileString(
         CONFIG_SECTION.c_str(), "report-crashlogs", "true", szReports, sizeof(szReports), ms_sDataPath.c_str());

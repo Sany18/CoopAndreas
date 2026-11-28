@@ -3,6 +3,7 @@
 x86 Windows on macOS with clang-cl + lld-link and an xwin MSVC/SDK splat, plus the port's own two launchers.
 
   coop/build.py            fetch (if missing), patch, build; result in assets/coop/ (bundle() copies it into the game)
+  coop/build.py server-linux   the server for our shared worlds: assets/coop-server/coop-server (Linux i686, static, zig)
 
 Output (assets/coop/, the game's root in the bundle):
   CoopAndreasSA.dll      the mod's client (src/client); WinHTTP (crash reporter only, off in the ini) is delay-loaded
@@ -11,10 +12,12 @@ Output (assets/coop/, the game's root in the bundle):
   CoopAndreasLoader.asi  coop-loader.c: loads SilentPatch, then the client, only with --coop (replaces the mod's eax.dll proxy)
   coop-host.exe          coop-host.c: the host's entry point: server.exe, then gta_sa.exe with the same arguments
 
-Needs: brew llvm, lld (lld-link), xwin (cargo install xwin), git. The xwin splat is made once in WORK/xwin:
+Needs: brew llvm, lld (lld-link), xwin (cargo install xwin), git; zig for server-linux. The xwin splat is made once in WORK/xwin:
   xwin --accept-license --arch x86 --cache-dir WORK/xwin-cache splat --output WORK/xwin
 (Microsoft's license; accepted by the owner for this build, 2026-11-26.)
 clang-cl.patch: compile fixes only (MSVC inline asm and naked functions clang-cl refuses), no behaviour change.
+alter-space.patch: the port's behaviour changes: `autoconnect=true` in coopandreas.ini (the page writes it with the server)
+skips the mod's "Connect to a server" screen; «Почати гру» goes straight to the game's new game / load page.
 """
 import concurrent.futures, glob, os, shutil, subprocess, sys
 
@@ -28,7 +31,9 @@ XWIN = os.path.join(WORK, 'xwin')
 OUT = os.path.join(WORK, 'out')
 LLVM = os.environ.get('LLVM_BIN', '/opt/homebrew/opt/llvm/bin')
 CC = os.path.join(LLVM, 'clang-cl')
-LINK = os.environ.get('LLD_LINK', '/opt/homebrew/opt/lld/bin/lld-link')
+# brew's lld, unversioned or the newest versioned keg (brew moved it to lld@22 in 11-2026)
+LINK = os.environ.get('LLD_LINK') or next((x for x in ['/opt/homebrew/opt/lld/bin/lld-link'] + sorted(glob.glob('/opt/homebrew/opt/lld@*/bin/lld-link'), reverse=True)
+                                         if os.path.exists(x)), '/opt/homebrew/opt/lld/bin/lld-link')
 LIB = os.path.join(LLVM, 'llvm-lib')
 RC = os.path.join(LLVM, 'llvm-rc')
 
@@ -95,9 +100,10 @@ def fetch():
     if subprocess.run(['git', '-C', SRC, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip() != COMMIT:
         run(['git', '-C', SRC, 'fetch', '-q', 'origin', COMMIT])
         run(['git', '-C', SRC, 'checkout', '-q', '--force', COMMIT])
-    patch = os.path.join(HERE, 'clang-cl.patch')
-    if subprocess.run(['git', '-C', SRC, 'apply', '--reverse', '--check', patch], capture_output=True).returncode:
-        run(['git', '-C', SRC, 'apply', patch])
+    for name in ('clang-cl.patch', 'alter-space.patch'):
+        patch = os.path.join(HERE, name)
+        if subprocess.run(['git', '-C', SRC, 'apply', '--reverse', '--check', patch], capture_output=True).returncode:
+            run(['git', '-C', SRC, 'apply', patch])
     os.makedirs(COMPAT, exist_ok=True)
     shutil.copy(os.path.join(HERE, 'corecrt_math_defines.h'), COMPAT)
     if not os.path.isdir(XWIN): sys.exit(f'no MSVC/SDK splat in {XWIN}: see the xwin line at the top of this file')
@@ -137,6 +143,38 @@ def build(name, all_targets, done):
     done.add(name)
 
 
+def server_linux():
+    """The CoopAndreas server for Linux (its xmake target says TODO): the same sources with zig's clang for i686 musl,
+    static. coop/linux/windows.h only lets the shared client headers compile (see there); -fdelayed-template-parsing
+    accepts the MSVC-style templates; enet's unix backend with the usual POSIX switches."""
+    lnx, obj = os.path.join(HERE, 'linux'), os.path.join(OUT, 'obj', 'server-linux')
+    os.makedirs(obj, exist_ok=True)
+    target = ['-target', 'x86-linux-musl', '-O2']
+    enet = ['-DHAS_SOCKLEN_T=1', '-DHAS_POLL=1', '-DHAS_FCNTL=1', '-DHAS_INET_PTON=1', '-DHAS_INET_NTOP=1', '-DHAS_MSGHDR_FLAGS=1',
+            '-DHAS_GETADDRINFO=1', '-DHAS_GETNAMEINFO=1', '-include', os.path.join(lnx, 'pre.h'),
+            f'-I{p("third_party/enet")}', f'-I{p("third_party/enet/include")}', f'-I{p("third_party")}']
+    psdk = [p('third_party/plugin-sdk/shared'), p('third_party/plugin-sdk/shared/game'), p('third_party/plugin-sdk/plugin_sa'),
+            p('third_party/plugin-sdk/plugin_sa/game_sa')]
+    cxx = ['-std=c++17', '-D_M_IX86=600', '-D_X86_', '-fdelayed-template-parsing', '-fms-extensions', '-Wno-everything',
+           '-DCOOP_SERVER', '-DNOMINMAX', '-DGTASA', '-DPLUGIN_SGV_10US', '-DRW', f'-I{lnx}', '-include', os.path.join(lnx, 'windows.h'),
+           '-include', 'stdafx.h', f'-I{p("server/src")}', f'-I{p("shared")}', f'-I{p("third_party")}', *[f'-I{d}' for d in psdk]]
+    jobs = [(['zig', 'cc', *target, *enet], f) for f in files('third_party/enet/*.c', 'third_party/INIReader/ini.c')]
+    jobs.append((['zig', 'cc', *target], os.path.join(lnx, 'unbuffered.c')))
+    jobs += [(['zig', 'c++', *target, *cxx], f) for f in files('server/src/**/*.cpp', 'third_party/INIReader/cpp/INIReader.cpp')]
+    def one(job):
+        cmd, src = job
+        o = os.path.join(obj, os.path.relpath(src, SRC if src.startswith(SRC) else HERE).replace('/', '__') + '.o')
+        if not (os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(src)):
+            run(cmd + ['-c', src, '-o', o])
+        return o
+    with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as ex:
+        objs = list(ex.map(one, jobs))
+    dest = os.path.join(GAME, 'assets', 'coop-server')
+    os.makedirs(dest, exist_ok=True)
+    run(['zig', 'c++', *target, '-static', '-s', *objs, '-o', os.path.join(dest, 'coop-server')])
+    print('built assets/coop-server/coop-server')
+
+
 def install():
     if os.path.isdir(DEST): shutil.rmtree(DEST)
     os.makedirs(os.path.join(DEST, 'CoopAndreas'))
@@ -148,6 +186,8 @@ def install():
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['server-linux']:
+        fetch(); server_linux(); sys.exit(0)
     fetch()
     all_targets, done = targets(), set()
     for n in ['client', 'server', 'loader', 'host']: build(n, all_targets, done)

@@ -358,7 +358,7 @@ void __fastcall CMenuManager__SwitchToNewScreen_Hook(CMenuManager* This, SKIP_ED
 #if DEBUG
 	printf("page %d\n", page);
 #endif
-	if (page == 1 && (This->m_nCurrentMenuPage == 34 || This->m_nCurrentMenuPage == 41))
+	if (page == 1 && (This->m_nCurrentMenuPage == 34 || This->m_nCurrentMenuPage == 41) && !CConfigLoader::ms_bAutoConnect)
 	{
 		This->m_nPreviousMenuPage = This->m_nCurrentMenuPage;
 		This->field_1AEA = 0;
@@ -386,7 +386,7 @@ void __fastcall CMenuManager__SwitchToNewScreen_Hook(CMenuManager* This, SKIP_ED
 		return;
 	}
 
-	if (This->m_nCurrentMenuPage == 1 && page == -2)
+	if (This->m_nCurrentMenuPage == 1 && page == -2 && !CConfigLoader::ms_bAutoConnect)
 	{
 		This->m_nPreviousMenuPage = This->m_nCurrentMenuPage;
 		This->field_1AEA = 0;

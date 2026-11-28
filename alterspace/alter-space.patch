@@ -1,0 +1,44 @@
+--- a/client/src/CConfigLoader.h
++++ b/client/src/CConfigLoader.h
+@@ -25,4 +25,7 @@
+ 
+ 	static void Init();
+ 	static void Save();
++
++	// AlterSpace: the page writes the server into the ini and sets autoconnect=true: no "Connect to a server" screen
++	static inline bool ms_bAutoConnect = false;
+ };
+\ No newline at end of file
+--- a/client/src/CConfigLoader.cpp
++++ b/client/src/CConfigLoader.cpp
+@@ -67,6 +67,10 @@
+     CNetwork::m_nPort =
+         GetPrivateProfileInt(CONFIG_SECTION.c_str(), "port", Config::DEFAULT_PORT, ms_sDataPath.c_str());
+ 
++    char szAutoConnect[6] = {};
++    GetPrivateProfileString(CONFIG_SECTION.c_str(), "autoconnect", "false", szAutoConnect, sizeof(szAutoConnect), ms_sDataPath.c_str());
++    ms_bAutoConnect = _strnicmp(szAutoConnect, "true", 4) == 0;
++
+     char szReports[6];
+     DWORD result = GetPrivateProfileString(
+         CONFIG_SECTION.c_str(), "report-crashlogs", "true", szReports, sizeof(szReports), ms_sDataPath.c_str());
+--- a/client/src/CCustomMenuManager.cpp
++++ b/client/src/CCustomMenuManager.cpp
+@@ -358,7 +358,7 @@
+ #if DEBUG
+ 	printf("page %d\n", page);
+ #endif
+-	if (page == 1 && (This->m_nCurrentMenuPage == 34 || This->m_nCurrentMenuPage == 41))
++	if (page == 1 && (This->m_nCurrentMenuPage == 34 || This->m_nCurrentMenuPage == 41) && !CConfigLoader::ms_bAutoConnect)
+ 	{
+ 		This->m_nPreviousMenuPage = This->m_nCurrentMenuPage;
+ 		This->field_1AEA = 0;
+@@ -386,7 +386,7 @@
+ 		return;
+ 	}
+ 
+-	if (This->m_nCurrentMenuPage == 1 && page == -2)
++	if (This->m_nCurrentMenuPage == 1 && page == -2 && !CConfigLoader::ms_bAutoConnect)
+ 	{
+ 		This->m_nPreviousMenuPage = This->m_nCurrentMenuPage;
+ 		This->field_1AEA = 0;

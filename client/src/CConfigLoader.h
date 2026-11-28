@@ -25,4 +25,7 @@ public:
 
 	static void Init();
 	static void Save();
+
+	// AlterSpace: the page writes the server into the ini and sets autoconnect=true: no "Connect to a server" screen
+	static inline bool ms_bAutoConnect = false;
 };
